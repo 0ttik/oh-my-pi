@@ -669,6 +669,8 @@ function pruneEmptyRowsAndCols(table: TableGrid): TableGrid {
 // ---------------------------------------------------------------------------
 /** Maximum column count for a plausible data table. */
 const MAX_TABLE_COLS = 25;
+/** Maximum cells for a plausible markdown table before treating it as a vector diagram. */
+const MAX_TABLE_CELLS = 1000;
 
 /**
  * Returns true if a grid looks like a vector diagram rather than a data table.
@@ -747,6 +749,8 @@ export function resolveTableGrids(pageNumber: number, textBoxes: TextBox[], segm
 			return segMin < yMax - 1.5 && segMax > yMin + 1.5;
 		});
 		const groupXLines = uniqueSorted(groupVerticals.flatMap(s => [s.x1, s.x2]));
+		const candidateRows = yLines.length - 1;
+		const candidateCols = groupXLines.length - 1;
 		if (groupXLines.length < 2) {
 			if (yMax - yMin < MIN_TABLE_HEIGHT) continue;
 			const groupHoriz = filteredH.filter(s => s.y1 >= yMin - 1.5 && s.y1 <= yMax + 1.5);
@@ -762,6 +766,12 @@ export function resolveTableGrids(pageNumber: number, textBoxes: TextBox[], segm
 			continue;
 		}
 		if (yMax - yMin < MIN_TABLE_HEIGHT) continue;
+		// Vector floor plans and other diagrams can expose thousands of line intersections.
+		// Building those grids is expensive, and the post-build diagram filter would drop
+		// them anyway; leave their labels as free text instead.
+		if (candidateCols > MAX_TABLE_COLS || candidateRows * candidateCols > MAX_TABLE_CELLS) {
+			continue;
+		}
 		const result = buildTableGrid(pageNumber, yLines, groupXLines, filteredSegments, textBoxes);
 		grids.push(result.grid);
 		gridConsumedIds.push(result.consumedIds);
